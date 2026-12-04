@@ -1,222 +1,227 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, Grid3x2 as Grid3X3 } from "lucide-react";
-import { CATEGORIES, categoryMeta, projectsQuery } from "@/lib/queries";
-import { CATEGORY_ICONS } from "@/components/ui/CategorySelect";
-import { FolderIcon } from "@/components/portfolio/FolderIcon";
-import { ScrollFadeSection } from "@/components/scroll/ScrollFadeSection";
+import { abs } from "@/lib/site";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { ProjectImage, SceneLabel } from "@/components/brand/Brand";
+import { CategoryIcon } from "@/components/brand/Icons";
+import { Tilt } from "@/components/brand/Tilt";
+import {
+  CATEGORIES,
+  categoryMeta,
+  categoryOf,
+  cleanTitle,
+  contextOf,
+  isCategory,
+  ARCHIVE_CONTEXT_KEY,
+  archiveReturn,
+  readArchiveContext,
+  type CategorySlug,
+} from "@/lib/studio";
+import { useProjects } from "@/lib/use-projects";
+
+type Search = { categorie?: CategorySlug };
 
 export const Route = createFileRoute("/portfolio/")({
+  validateSearch: (s: Record<string, unknown>): Search => (isCategory(s.categorie) ? { categorie: s.categorie } : {}),
   head: () => ({
     meta: [
-      { title: "Portfolio — Le Maestro du Digital" },
-      { name: "description", content: "Tous les projets sélectionnés : branding, social media, print, UI, présentation, retouche photo." },
-      { property: "og:title", content: "Portfolio — Le Maestro du Digital" },
-      { property: "og:description", content: "Projets de design réalisés par Le Maestro du Digital." },
-      { property: "og:url", content: "/portfolio" },
+      { title: "Projets — Maestro Studio" },
+      {
+        name: "description",
+        content:
+          "Toutes les réalisations : identités visuelles, affiches et événements, visuels promotionnels, réseaux sociaux, édition et textile.",
+      },
+      { property: "og:title", content: "Projets — Maestro Studio" },
+      { property: "og:url", content: abs("/portfolio") },
     ],
-    links: [{ rel: "canonical", href: "/portfolio" }],
+    links: [{ rel: "canonical", href: abs("/portfolio") }],
   }),
   ssr: false,
-  component: PortfolioIndex,
+  pendingComponent: ArchiveSkeleton,
+  component: Archive,
 });
 
-type FolderDef = {
-  slug: string;
-  label: string;
-  icon: string;
-  color: string;
-};
+function ArchiveSkeleton() {
+  return (
+    <div data-surface="papier" className="min-h-screen bg-[var(--ms-papier)] pt-[calc(var(--header-h)+4rem)] pb-28">
+      <div className="container-x" aria-busy>
+        <p className="eyebrow text-[var(--ms-royal)]">Archive</p>
+        <h1 className="t-mega mt-5">Projets</h1>
+        <div className="mt-10 flex gap-2">
+          {Array.from({ length: 5 }, (_, i) => (
+            <div key={i} className="skeleton h-9 w-28 rounded-full" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
-const ALL_FOLDER: FolderDef = {
-  slug: "all",
-  label: "Tous les projets",
-  icon: "Grid3X3",
-  color: "#0F172A",
-};
+function Archive() {
+  const { categorie } = Route.useSearch();
+  const { status, projects, counts, total, refetch } = useProjects();
 
-const FOLDERS: FolderDef[] = [
-  ALL_FOLDER,
-  ...CATEGORIES.map((c) => ({ slug: c.slug, label: c.label, icon: c.icon, color: c.color })),
-];
+  const list = useMemo(
+    () => (categorie ? projects.filter((p) => categoryOf(p) === categorie) : projects),
+    [projects, categorie],
+  );
+  const available = CATEGORIES.filter((c) => (counts[c.slug] ?? 0) > 0);
+  const current = categorie ? categoryMeta(categorie) : undefined;
 
-const EASE = [0.22, 1, 0.36, 1] as const;
-
-function PortfolioIndex() {
-  const { data: projects = [] } = useQuery(projectsQuery());
-  const [active, setActive] = useState<string | null>(null);
-
-  const counts = useMemo(() => {
-    const map: Record<string, number> = { all: projects.length };
-    for (const p of projects) {
-      const key = p.category as string;
-      map[key] = (map[key] ?? 0) + 1;
+  const remember = (slug: string) => {
+    try {
+      sessionStorage.setItem(
+        ARCHIVE_CONTEXT_KEY,
+        JSON.stringify({ categorie: categorie ?? null, slug, y: Math.round(window.scrollY) }),
+      );
+    } catch {
+      /* storage unavailable: the back link falls back to the full archive */
     }
-    return map;
-  }, [projects]);
+  };
 
-  const filtered = useMemo(() => {
-    if (!active) return [];
-    return active === "all" ? projects : projects.filter((p) => p.category === active);
-  }, [projects, active]);
+  // Phones: the filter row scrolls sideways, keep the active filter in view
+  const filters = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = filters.current;
+    const on = nav?.querySelector<HTMLElement>("[aria-pressed='true']");
+    if (!nav || !on || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollLeft = Math.max(0, on.offsetLeft - nav.clientWidth / 2 + on.offsetWidth / 2);
+  }, [categorie, status]);
 
-  const activeFolder = active ? FOLDERS.find((f) => f.slug === active) : null;
+  // Coming back from a fiche: put the visitor where they left the grid.
+  useLayoutEffect(() => {
+    if (status !== "ready" || !archiveReturn.pending) return;
+    archiveReturn.pending = false;
+    const ctx = readArchiveContext();
+    if (!ctx || (ctx.categorie ?? undefined) !== categorie || typeof ctx.y !== "number") return;
+    const y = ctx.y;
+    const apply = () =>
+      window.__lenis ? window.__lenis.scrollTo(y, { immediate: true, force: true }) : window.scrollTo(0, y);
+    apply();
+    // The router's own restoration and late layout can run after this frame
+    const id = requestAnimationFrame(() => requestAnimationFrame(apply));
+    return () => cancelAnimationFrame(id);
+  }, [status, categorie]);
 
   return (
-    <div className="pt-32 pb-24 bg-white min-h-screen">
-      <ScrollFadeSection>
-        <div className="container-x">
-          <div className="max-w-2xl mb-10">
-            <div className="label-mono" style={{ color: "var(--color-blue-accent)" }}>
-              Portfolio
-            </div>
-            <h1 className="text-hero mt-4">Projets.</h1>
-            <p className="mt-6 text-base text-muted-foreground">
-              Sélection de réalisations en branding, social media, print, UI, présentation et retouche photo.
-            </p>
+    <div data-surface="papier" className="min-h-screen bg-[var(--ms-papier)] pt-[calc(var(--header-h)+4rem)] pb-28">
+      <div className="container-x">
+        <div className="grid-12 gap-y-6 items-end">
+          <div className="col-span-12 lg:col-span-8">
+            <SceneLabel className="text-[var(--ms-royal)]">Archive</SceneLabel>
+            <h1 className="t-mega mt-5">Projets</h1>
           </div>
-
-          {/* Breadcrumb */}
-          <div className="flex items-center gap-3 mb-8 text-sm">
-            <button
-              type="button"
-              onClick={() => setActive(null)}
-              className={`label-mono transition-colors ${active ? "text-muted-foreground hover:text-foreground" : "text-foreground"}`}
-            >
-              Projets
-            </button>
-            {activeFolder && (
-              <>
-                <span className="text-muted-foreground">/</span>
-                <span className="label-mono" style={{ color: "var(--color-blue-accent)" }}>
-                  {activeFolder.label}
-                </span>
-                <span className="ml-auto label-mono text-muted-foreground">
-                  {filtered.length} projet{filtered.length > 1 ? "s" : ""}
-                </span>
-              </>
-            )}
-          </div>
-
-          <AnimatePresence mode="wait">
-            {!active ? (
-              <motion.div
-                key="root"
-                initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 1.04, transition: { duration: 0.25, ease: EASE } }}
-                transition={{ duration: 0.35, ease: EASE }}
-                className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-8 sm:gap-10"
-              >
-                {FOLDERS.map((folder, i) => {
-                  const count = counts[folder.slug] ?? 0;
-                  return (
-                    <motion.button
-                      key={folder.slug}
-                      type="button"
-                      onClick={() => setActive(folder.slug)}
-                      initial={{ opacity: 0, y: 14 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.4, delay: i * 0.04, ease: EASE }}
-                      whileHover={{ y: -6, scale: 1.03 }}
-                      whileTap={{ scale: 0.97 }}
-                      className="group flex flex-col items-center text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-blue-accent)] rounded-xl p-3"
-                      aria-label={`Ouvrir le dossier ${folder.label}`}
-                    >
-                      <div className="transition-transform duration-300 ease-out group-hover:-translate-y-1">
-                        <FolderIcon color={folder.color} size={140} />
-                      </div>
-                      <div className="mt-4 font-display text-base sm:text-lg text-foreground">
-                        {folder.label}
-                      </div>
-                      <div className="label-mono text-xs text-muted-foreground mt-1">
-                        {count} projet{count > 1 ? "s" : ""}
-                      </div>
-                    </motion.button>
-                  );
-                })}
-              </motion.div>
-            ) : (
-              <motion.div
-                key={`folder-${active}`}
-                initial={{ opacity: 0, scale: 0.97, y: 12 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.2, ease: EASE } }}
-                transition={{ duration: 0.4, ease: EASE }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setActive(null)}
-                  className="inline-flex items-center gap-2 mb-8 text-sm label-mono text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <ArrowLeft size={16} />
-                  Retour aux dossiers
-                </button>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {filtered.map((p, i) => {
-                    const cat = categoryMeta(p.category as string);
-                    const Icon = CATEGORY_ICONS[cat.icon] ?? Grid3X3;
-                    return (
-                      <motion.div
-                        key={p.id as string}
-                        initial={{ opacity: 0, y: 18 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.4, delay: Math.min(i * 0.035, 0.3), ease: EASE }}
-                      >
-                        <Link
-                          to="/portfolio/$slug"
-                          params={{ slug: p.slug as string }}
-                          data-cursor="project"
-                          className="group relative block overflow-hidden rounded-lg border border-border bg-[var(--color-grey-soft)] aspect-[4/5]"
-                        >
-                          <div
-                            className="absolute inset-0 transition-transform duration-700 group-hover:scale-105"
-                            style={{ background: `linear-gradient(160deg, ${cat.color}, var(--color-beret))` }}
-                          />
-                          {p.cover_image && (
-                            <img
-                              src={p.cover_image as string}
-                              alt={p.title as string}
-                              loading="lazy"
-                              className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                              style={{ objectPosition: (p.cover_position as string) || "50% 50%" }}
-                            />
-                          )}
-                          <div className="absolute top-0 left-0 right-0 h-[2px]" style={{ background: cat.color }} />
-                          <div
-                            className="absolute inset-0 flex flex-col justify-end p-5 text-white"
-                            style={{ background: "linear-gradient(to top, rgba(0,0,0,0.72) 0%, transparent 55%)" }}
-                          >
-                            <div className="label-mono opacity-80 inline-flex items-center gap-1.5">
-                              <Icon size={14} />
-                              <span>{cat.label}</span>
-                            </div>
-                            <div className="font-display text-xl mt-1">{p.title as string}</div>
-                            {p.client && (
-                              <div className="text-xs text-white/70 mt-1">
-                                {p.client as string} {p.year ? `· ${p.year}` : ""}
-                              </div>
-                            )}
-                          </div>
-                        </Link>
-                      </motion.div>
-                    );
-                  })}
-                </div>
-
-                {filtered.length === 0 && (
-                  <div className="text-center text-muted-foreground py-24">
-                    Aucun projet dans cette catégorie pour le moment.
-                  </div>
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <p className="col-span-12 lg:col-span-4 text-[var(--ms-ardoise)]" aria-live="polite">
+            {status === "ready" &&
+              (current
+                ? `${list.length} réalisation${list.length > 1 ? "s" : ""} en ${current.label.toLowerCase()}, sur ${total} au total.`
+                : `${total} réalisations, classées par livrable. Projets personnels, collaborations et projets clients sont indiqués sur chaque fiche.`)}
+            {status === "loading" && "Chargement des réalisations…"}
+          </p>
         </div>
-      </ScrollFadeSection>
+
+        {/* Filters */}
+        <nav ref={filters} aria-label="Filtrer par livrable" className="relative mt-10 -mx-[var(--gutter)] overflow-x-auto px-[var(--gutter)] pb-2" data-lenis-prevent-touch>
+          <ul className="m-0 flex list-none gap-2 p-0">
+            <li>
+              <Link to="/portfolio" search={{}} replace resetScroll={false} className="chip" aria-pressed={!categorie}>
+                <CategoryIcon slug="tout" />
+                Tout <span className="chip-count">{status === "ready" ? total : ""}</span>
+              </Link>
+            </li>
+            {(status === "ready" ? available : CATEGORIES).map((c) => (
+              <li key={c.slug}>
+                <Link
+                  to="/portfolio"
+                  search={{ categorie: c.slug }}
+                  replace
+                  resetScroll={false}
+                  className="chip whitespace-nowrap"
+                  aria-pressed={categorie === c.slug}
+                >
+                  <CategoryIcon slug={c.slug} />
+                  {c.label} <span className="chip-count">{status === "ready" ? counts[c.slug] : ""}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <div className="mt-10">
+          {status === "loading" && (
+            <ul className="archive-grid m-0 list-none p-0" aria-hidden>
+              {Array.from({ length: 9 }, (_, i) => (
+                <li key={i} className="archive-item">
+                  <div className="skeleton" style={{ aspectRatio: i % 3 === 0 ? "1" : "4 / 5" }} />
+                  <div className="skeleton mt-3 h-4 w-2/3" />
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {status === "error" && (
+            <div className="max-w-xl border-t-[3px] border-[var(--ms-nuit)] pt-8" role="alert">
+              <p className="t-h3">L'archive n'a pas pu être chargée.</p>
+              <p className="mt-3 text-[var(--ms-ardoise)]">Vérifiez votre connexion, puis réessayez.</p>
+              <button type="button" className="btn mt-6" onClick={() => refetch()}>
+                Réessayer
+              </button>
+            </div>
+          )}
+
+          {status === "empty" && (
+            <div className="max-w-xl border-t-[3px] border-[var(--ms-nuit)] pt-8">
+              <p className="t-h3">L'archive est en cours de constitution.</p>
+              <p className="mt-3 text-[var(--ms-ardoise)]">Les premières réalisations seront publiées ici.</p>
+            </div>
+          )}
+
+          {status === "ready" && list.length === 0 && (
+            <div className="max-w-xl border-t-[3px] border-[var(--ms-nuit)] pt-8">
+              <p className="t-h3">Aucune réalisation dans cette catégorie.</p>
+              <Link to="/portfolio" search={{}} className="btn mt-6">Voir tous les projets</Link>
+            </div>
+          )}
+
+          {status === "ready" && list.length > 0 && (
+            <ul className="archive-grid m-0 list-none p-0">
+              {list.map((p) => {
+                const cat = categoryMeta(categoryOf(p));
+                const ctx = contextOf(p);
+                return (
+                  <li key={String(p.id)} className="archive-item">
+                    <Link
+                      to="/portfolio/$slug"
+                      params={{ slug: String(p.slug) }}
+                      onClick={() => remember(String(p.slug))}
+                      className="group block"
+                    >
+                      <Tilt>
+                        <div className="overflow-hidden bg-white ring-1 ring-[var(--ms-trait)]">
+                          <ProjectImage
+                            project={p}
+                            sizes="(min-width: 1280px) 22vw, (min-width: 768px) 30vw, 50vw"
+                            className="h-auto w-full"
+                          />
+                        </div>
+                      </Tilt>
+                      <div className="mt-3 flex items-start justify-between gap-3">
+                        <h2 className="m-0 font-sans text-[0.975rem] font-semibold normal-case leading-snug tracking-normal">
+                          <span className="story-link">{cleanTitle(p.title)}</span>
+                        </h2>
+                        <span className="shrink-0 text-sm tabular-nums text-[var(--ms-ardoise)]">{p.year ? String(p.year) : ""}</span>
+                      </div>
+                      <p className="mt-1 text-sm text-[var(--ms-ardoise)]">
+                        {cat.short}
+                        {ctx ? ` · ${ctx.kind === "client" && ctx.structure ? ctx.structure : ctx.label}` : ""}
+                      </p>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

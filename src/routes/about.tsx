@@ -1,219 +1,57 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import {
-  aboutContentQuery,
-  certificationsQuery,
-  skillsQuery,
-  toolsQuery,
-} from "@/lib/queries";
-import { useInView } from "@/lib/hooks/useCountUp";
-import { ScrollFadeSection } from "@/components/scroll/ScrollFadeSection";
-import seatedImg from "@/assets/maestro-seated.png";
-import { toolIconFor } from "@/components/ui/ToolIcon";
+import { abs } from "@/lib/site";
+import { SceneLabel, Pixels } from "@/components/brand/Brand";
+import { StudioScene } from "@/components/scenes/StudioScene";
+import { ExpertisesScene } from "@/components/scenes/ExpertisesScene";
+import { ProcessScene } from "@/components/scenes/ProcessScene";
+import { ContactScene } from "@/components/scenes/ContactScene";
 
 export const Route = createFileRoute("/about")({
   head: () => ({
     meta: [
-      { title: "À propos — Le Maestro du Digital" },
-      { name: "description", content: "Designer graphique passionné, je conçois des identités visuelles sophistiquées et stratégiques pour marques ambitieuses." },
-      { property: "og:title", content: "À propos — Le Maestro du Digital" },
-      { property: "og:description", content: "Designer graphique passionné, identités visuelles premium." },
-      { property: "og:url", content: "/about" },
+      { title: "Studio — Maestro Studio" },
+      {
+        name: "description",
+        content:
+          "Maestro Studio, studio de création visuelle en préparation fondé par Pélé Ouattara : identités, campagnes, affiches et supports imprimés.",
+      },
+      { property: "og:title", content: "Studio — Maestro Studio" },
+      { property: "og:url", content: abs("/about") },
     ],
-    links: [{ rel: "canonical", href: "/about" }],
+    links: [{ rel: "canonical", href: abs("/about") }],
   }),
-  ssr: false,
   component: AboutPage,
 });
 
 function AboutPage() {
-  const { data: about } = useQuery(aboutContentQuery());
-  const { data: tools = [] } = useQuery(toolsQuery());
-  const { data: skills = [] } = useQuery(skillsQuery());
-  const { data: certs = [] } = useQuery(certificationsQuery());
-
   return (
-    <div className="pt-32">
-      {/* Intro */}
-      <ScrollFadeSection>
-        <section className="container-x grid lg:grid-cols-2 gap-12 pb-24">
-          <div>
-            <div className="label-mono" style={{ color: "var(--color-blue-accent)" }}>À propos</div>
-            <h1 className="text-hero mt-4">Le Maestro<br/>du Digital.</h1>
-            <p className="mt-8 text-base text-muted-foreground leading-relaxed max-w-prose">
-              {(about?.biography as string) ??
-                "Designer graphique et directeur artistique, je conçois des identités visuelles sophistiquées pour marques ambitieuses."}
+    <>
+      <section data-surface="papier" className="bg-[var(--ms-papier)] pt-[calc(var(--header-h)+5rem)] pb-20 lg:pb-28">
+        <div className="container-x grid-12 gap-y-8 items-end">
+          <div className="col-span-12 lg:col-span-8">
+            <SceneLabel className="intro-fade text-[var(--ms-royal)]">Le studio</SceneLabel>
+            <h1 className="t-hero mt-6">
+              <span className="line-mask"><span className="line-inner intro-line" style={{ ["--i" as string]: 0 }}>Un studio pour</span></span>
+              <span className="line-mask"><span className="line-inner intro-line" style={{ ["--i" as string]: 1 }}>donner une <span className="ms-block">forme</span></span></span>
+              <span className="line-mask"><span className="line-inner intro-line" style={{ ["--i" as string]: 2 }}>à vos idées.</span></span>
+            </h1>
+          </div>
+          <div className="col-span-12 lg:col-span-4 intro-fade" style={{ ["--delay" as string]: "450ms" }}>
+            <p className="t-lead text-[var(--ms-ardoise)]">
+              Maestro Studio est en préparation. Il s'appuie sur des réalisations publiées depuis 2024&nbsp;: identités,
+              campagnes, affiches et supports imprimés, menés seul, en équipe ou pour des clients.
             </p>
-          </div>
-          <div className="relative aspect-[4/5] rounded-2xl overflow-hidden glow-ring group" style={{ background: "var(--color-grey-soft)" }}>
-            <img
-              src={
-                (about?.profile_photo as string | undefined)?.startsWith("/__l5e/")
-                  ? seatedImg
-                  : (about?.profile_photo as string | undefined) || seatedImg
-              }
-              alt="Le Maestro du Digital"
-              className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1400ms] ease-out group-hover:scale-[1.05]"
-            />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/65 via-black/20 to-transparent" />
-            <div className="absolute bottom-5 left-5 right-5 flex items-end justify-between text-white">
-              <div>
-                <div className="font-display text-2xl">Le Maestro</div>
-                <div className="label-mono text-white/70">Designer · DA</div>
-              </div>
-              <div className="w-8 h-8 rotate-45 border border-white/60" aria-hidden />
+            <div className="mt-6 flex flex-wrap items-center gap-4">
+              <Link to="/portfolio" className="btn">Voir les projets <span className="btn-arrow" aria-hidden>→</span></Link>
+              <Pixels size={12} />
             </div>
           </div>
-        </section>
-      </ScrollFadeSection>
-
-      {/* Values */}
-      <ScrollFadeSection>
-        <section className="pt-16 pb-10" style={{ background: "var(--color-grey-soft)" }}>
-          <div className="container-x grid md:grid-cols-3 gap-8">
-            {[
-              { label: "Précision", text: "Chaque détail compte. Du pixel à la grille typographique." },
-              { label: "Créativité", text: "Une signature visuelle distinctive pour chaque projet." },
-              { label: "Impact", text: "Du design qui sert la stratégie et marque les esprits." },
-            ].map((v) => (
-              <div key={v.label}>
-                <div className="label-mono" style={{ color: "var(--color-blue-accent)" }}>{v.label}</div>
-                <p className="mt-3 text-sm" style={{ color: "var(--color-charcoal)" }}>{v.text}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      </ScrollFadeSection>
-
-      {/* Tools */}
-      <ScrollFadeSection>
-        <section className="pt-16 pb-24 bg-white border-t border-border">
-          <div className="container-x">
-            <div className="label-mono" style={{ color: "var(--color-blue-accent)" }}>Outils</div>
-            <h2 className="text-h2 mt-4 mb-12">Mes outils</h2>
-            <div className="grid md:grid-cols-3 gap-6">
-              {tools.map((t) => (
-                <ToolCard key={t.id as string} tool={t} />
-              ))}
-            </div>
-          </div>
-        </section>
-      </ScrollFadeSection>
-
-
-      {/* Skills */}
-      {skills.length > 0 && (
-        <ScrollFadeSection>
-          <section className="container-x py-24">
-            <div className="label-mono" style={{ color: "var(--color-blue-accent)" }}>Compétences</div>
-            <h2 className="text-h2 mt-4 mb-12">Mes compétences</h2>
-            <div className="grid md:grid-cols-2 gap-x-12 gap-y-6">
-              {skills.map((s) => (
-                <SkillBar key={s.id as string} name={s.name as string} level={s.level as number} />
-              ))}
-            </div>
-          </section>
-        </ScrollFadeSection>
-      )}
-
-      {/* Certifications */}
-      {certs.length > 0 && (
-        <ScrollFadeSection>
-          <section className="py-20" style={{ background: "var(--color-grey-soft)" }}>
-            <div className="container-x">
-              <div className="label-mono" style={{ color: "var(--color-blue-accent)" }}>Certifications</div>
-              <h2 className="text-h2 mt-4 mb-10">Diplômes</h2>
-              <div className="grid md:grid-cols-3 gap-6">
-                {certs.map((c) => (
-                  <div key={c.id as string} className="bg-white border border-border rounded-lg p-6">
-                    <div className="font-display text-lg">{c.name as string}</div>
-                    <div className="label-mono text-muted-foreground mt-2">{c.issuer as string} · {c.year as number}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-        </ScrollFadeSection>
-      )}
-
-      {/* CTA */}
-      <ScrollFadeSection>
-        <section className="py-24 text-center border-t border-white/10" style={{ background: "#1A1A1A", color: "#fff" }}>
-          <div className="container-x">
-            <h2 className="text-h2" style={{ color: "#fff" }}>Travaillons ensemble.</h2>
-            <p className="mt-4 text-white/60 max-w-md mx-auto">
-              Une idée, un projet, une marque à révéler ? Discutons-en.
-            </p>
-            <Link
-              to="/contact"
-              data-cursor="cta"
-              className="inline-flex mt-8 items-center gap-2 rounded-full px-6 py-3 text-sm label-mono"
-              style={{ background: "var(--color-blue-accent)", color: "#fff" }}
-            >
-              Me contacter →
-            </Link>
-          </div>
-        </section>
-      </ScrollFadeSection>
-    </div>
-  );
-}
-
-function ToolCard({ tool }: { tool: any }) {
-  return (
-    <div
-      className="hover-lift group bg-white border border-border rounded-lg p-8 relative overflow-hidden"
-      style={{ "--brand": tool.brand_color || "#3B6FCC" } as React.CSSProperties}
-    >
-      <span
-        className="absolute bottom-0 left-0 right-0 h-[2px] opacity-0 group-hover:opacity-100 transition-opacity"
-        style={{ background: tool.brand_color || "var(--color-blue-accent)" }}
-      />
-      <div
-        className="w-14 h-14 rounded-[10px] flex items-center justify-center overflow-hidden"
-        style={{ background: "var(--color-grey-soft)" }}
-      >
-        {(() => {
-          const local = toolIconFor(tool.name as string);
-          const dbIcon = (tool.icon_url as string | undefined);
-          const iconSrc = local?.url ?? (dbIcon?.startsWith("/__l5e/") ? undefined : dbIcon);
-          return iconSrc ? (
-            <img
-              src={iconSrc}
-              alt={`${tool.name} logo`}
-              className="w-10 h-10 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-3"
-            />
-          ) : (
-            <div className="font-display text-2xl" style={{ color: tool.brand_color }}>{(tool.name as string).slice(0, 2)}</div>
-          );
-        })()}
-      </div>
-      <h3 className="font-display text-2xl mt-6 transition-colors" style={{}}>
-        {tool.name as string}
-      </h3>
-      <p className="mt-3 text-sm text-muted-foreground leading-relaxed">{tool.description as string}</p>
-    </div>
-  );
-}
-
-function SkillBar({ name, level }: { name: string; level: number }) {
-  const { ref, inView } = useInView<HTMLDivElement>();
-  return (
-    <div ref={ref}>
-      <div className="flex items-baseline justify-between">
-        <span className="text-sm">{name}</span>
-        <span className="label-mono" style={{ color: "var(--color-blue-accent)" }}>{level}%</span>
-      </div>
-      <div className="mt-2 h-[3px] w-full" style={{ background: "var(--color-grey-soft)" }}>
-        <div
-          className="h-full"
-          style={{
-            background: "var(--color-blue-accent)",
-            width: inView ? `${level}%` : "0%",
-            transition: "width 1s cubic-bezier(.22,1,.36,1)",
-          }}
-        />
-      </div>
-    </div>
+        </div>
+      </section>
+      <StudioScene withLink={false} from="papier" />
+      <ExpertisesScene />
+      <ProcessScene />
+      <ContactScene from="nuit" />
+    </>
   );
 }

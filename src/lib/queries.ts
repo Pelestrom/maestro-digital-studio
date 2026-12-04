@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { CATEGORIES as STUDIO_CATEGORIES, categoryMeta as studioCategoryMeta } from "./studio";
 
 // Use loose typing — types regenerate after migration but we keep this resilient.
 type Row = Record<string, any>;
@@ -119,22 +120,35 @@ export const settingsQuery = () =>
     },
   });
 
-export const CATEGORIES = [
-  { slug: "branding", label: "Branding & Identity", emoji: "🎨", icon: "Palette", color: "#3B6FCC" },
-  { slug: "social-media", label: "Social Media Design", emoji: "📱", icon: "Share2", color: "#4A6FA5" },
-  { slug: "print", label: "Print Design", emoji: "🖨️", icon: "Printer", color: "#5C3A1E" },
-  { slug: "web-ui", label: "Web & UI Design", emoji: "🖥️", icon: "Monitor", color: "#1B2A4A" },
-  { slug: "presentation", label: "Presentation Design", emoji: "📊", icon: "Presentation", color: "#2C5530" },
-  { slug: "photo-editing", label: "Photo Editing & Manipulation", emoji: "📸", icon: "Image", color: "#7BA7DC" },
-] as const;
+/**
+ * Deliverable categories (see src/lib/studio.ts). This shape keeps the admin
+ * screen working: `slug`, `label`, `emoji`, `icon`, `color`.
+ */
 
-export type CategorySlug = (typeof CATEGORIES)[number]["slug"];
+const CATEGORY_UI: Record<string, { emoji: string; icon: string; color: string }> = {
+  identite: { emoji: "◼", icon: "Palette", color: "#2B4BFF" },
+  affiches: { emoji: "◼", icon: "Presentation", color: "#0A0B14" },
+  publicite: { emoji: "◼", icon: "Share2", color: "#0D6AD8" },
+  "reseaux-sociaux": { emoji: "◼", icon: "Image", color: "#18A0FF" },
+  "edition-textile": { emoji: "◼", icon: "Printer", color: "#4B4F63" },
+};
 
-export const categoryMeta = (slug: string) =>
-  CATEGORIES.find((c) => c.slug === slug) ?? {
-    slug,
-    label: slug,
-    emoji: "✦",
-    icon: "Grid3X3",
-    color: "#3B6FCC",
-  };
+export const CATEGORIES = STUDIO_CATEGORIES.map((c) => ({ ...c, ...CATEGORY_UI[c.slug] }));
+
+export const categoryMeta = (slug: string) => {
+  const c = studioCategoryMeta(slug);
+  return { ...c, ...CATEGORY_UI[c.slug] };
+};
+
+/**
+ * Seed rows inserted with the first migration. They are placeholders, not client
+ * quotes, and must never be published. Real testimonials added later are shown.
+ */
+const SEED_TESTIMONIAL_IDS = new Set([
+  "da94e175-ec3a-45c1-9090-fcc87829a252",
+  "ae40e7e0-170f-4098-bffd-cb8f75519e85",
+  "02f0e442-90c6-4611-b331-1787bd7a902d",
+]);
+
+export const isPublishableTestimonial = (t: Row) =>
+  !SEED_TESTIMONIAL_IDS.has(String(t.id)) && Boolean(String(t.quote ?? "").trim());

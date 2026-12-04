@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { abs } from "@/lib/site";
 import {
   Outlet,
   Link,
@@ -11,29 +12,25 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { MaestroCursor } from "@/components/cursor/MaestroCursor";
 import { LenisProvider } from "@/components/scroll/LenisProvider";
-import { ScrollProgress } from "@/components/scroll/ScrollProgress";
-import { MaestroLoader } from "@/components/loader/MaestroLoader";
 import { Navbar, Footer } from "@/components/layout/Nav";
+import { CONTACT } from "@/lib/contact-info";
+import { IntroLogo } from "@/components/brand/IntroLogo";
+import { INTRO_GATE } from "@/lib/intro";
+import "@/lib/fiche-origin";
 
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <div className="label-mono" style={{ color: "var(--color-blue-accent)" }}>404</div>
-        <h1 className="font-display text-5xl mt-4">Page introuvable</h1>
-        <p className="mt-3 text-sm text-muted-foreground">
-          La page que vous cherchez n'existe pas ou a été déplacée.
+    <div data-surface="papier" className="flex min-h-screen items-center px-[var(--gutter)] pt-24">
+      <div className="max-w-xl">
+        <div className="eyebrow text-[var(--ms-royal)]">Erreur 404</div>
+        <h1 className="t-hero mt-4">Page introuvable</h1>
+        <p className="mt-5 text-[var(--ms-ardoise)]">
+          Cette page n'existe pas ou a été déplacée. Les projets restent accessibles depuis l'archive.
         </p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-full px-5 py-2.5 text-xs label-mono"
-            style={{ background: "var(--color-blue-accent)", color: "#fff" }}
-          >
-            Retour à l'accueil
-          </Link>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link to="/portfolio" className="btn">Voir les projets</Link>
+          <Link to="/" className="btn btn-ghost">Accueil</Link>
         </div>
       </div>
     </div>
@@ -47,65 +44,53 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   }, [error]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="font-display text-3xl">Cette page n'a pas pu se charger</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Une erreur est survenue. Essayez de rafraîchir ou revenez à l'accueil.
+    <div data-surface="papier" className="flex min-h-screen items-center px-[var(--gutter)] pt-24">
+      <div className="max-w-xl">
+        <h1 className="t-h2">Cette page n'a pas pu se charger</h1>
+        <p className="mt-4 text-[var(--ms-ardoise)]">
+          Une erreur est survenue. Réessayez, ou revenez à l'accueil.
         </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
-            onClick={() => { router.invalidate(); reset(); }}
-            className="rounded-full px-5 py-2.5 text-xs label-mono"
-            style={{ background: "var(--color-blue-accent)", color: "#fff" }}
-          >
+        <div className="mt-8 flex flex-wrap gap-3">
+          <button onClick={() => { router.invalidate(); reset(); }} className="btn">
             Réessayer
           </button>
-          <a
-            href="/"
-            className="rounded-full px-5 py-2.5 text-xs label-mono border"
-            style={{ borderColor: "var(--color-border)" }}
-          >
-            Accueil
-          </a>
+          <a href="/" className="btn btn-ghost">Accueil</a>
         </div>
       </div>
     </div>
   );
 }
 
+const SITE_TITLE = "Maestro Studio — Identités visuelles, campagnes et affiches";
+const SITE_DESCRIPTION =
+  "Maestro Studio conçoit des identités visuelles, des campagnes pour les réseaux sociaux, des affiches et des supports imprimés. Studio de création en préparation, fondé par Pélé Ouattara.";
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Le Maestro du Digital — Graphic Designer & Directeur Artistique" },
-      {
-        name: "description",
-        content:
-          "Le Maestro du Digital — Graphic Designer & Directeur Artistique. Identités visuelles premium, design social media, UI & print pour marques ambitieuses.",
-      },
-      { name: "author", content: "Le Maestro du Digital" },
-      { property: "og:title", content: "Le Maestro du Digital — Graphic Designer & Directeur Artistique" },
-      {
-        property: "og:description",
-        content: "Identités visuelles premium pour marques ambitieuses. 2 ans d'expérience, 100+ projets.",
-      },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { title: SITE_TITLE },
+      { name: "description", content: SITE_DESCRIPTION },
+      { name: "author", content: "Maestro Studio" },
+      { name: "theme-color", content: "#2B4BFF" },
       { property: "og:type", content: "website" },
-      { property: "og:site_name", content: "Le Maestro du Digital" },
+      { property: "og:site_name", content: "Maestro Studio" },
+      { property: "og:title", content: SITE_TITLE },
+      { property: "og:description", content: SITE_DESCRIPTION },
+      { property: "og:image", content: abs("/brand/og-maestro-studio.png") },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:locale", content: "fr_FR" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "theme-color", content: "#1A1A1A" },
-      { name: "twitter:title", content: "Le Maestro du Digital — Graphic Designer & Directeur Artistique" },
-      { name: "description", content: "Découvrez mon portfolio — Graphic Designer & Directeur Artistique, Je conçois des identités visuelles percutantes pour des marques ambitieuses !" },
-      { property: "og:description", content: "Découvrez mon portfolio — Graphic Designer & Directeur Artistique, Je conçois des identités visuelles percutantes pour des marques ambitieuses !" },
-      { name: "twitter:description", content: "Découvrez mon portfolio — Graphic Designer & Directeur Artistique, Je conçois des identités visuelles percutantes pour des marques ambitieuses !" },
-      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/PVeCDLFTAcc1DaNEFwGLc3cibDJ3/social-images/social-1782182587759-maestro-beret_-_Copie.webp" },
-      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/PVeCDLFTAcc1DaNEFwGLc3cibDJ3/social-images/social-1782182587759-maestro-beret_-_Copie.webp" },
+      { name: "twitter:title", content: SITE_TITLE },
+      { name: "twitter:description", content: SITE_DESCRIPTION },
+      { name: "twitter:image", content: "/brand/og-maestro-studio.png" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "icon", type: "image/x-icon", href: "/favicon.ico" },
-      { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16.png" },
+      { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+      { rel: "icon", type: "image/x-icon", href: "/favicon.ico", sizes: "any" },
       { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32.png" },
       { rel: "icon", type: "image/png", sizes: "192x192", href: "/favicon-192.png" },
       { rel: "apple-touch-icon", sizes: "180x180", href: "/favicon-180.png" },
@@ -113,21 +98,20 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=DM+Sans:wght@300;400;500;700&family=JetBrains+Mono:wght@400&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Instrument+Sans:wght@400..700&display=swap",
       },
     ],
-
     scripts: [
       {
         type: "application/ld+json",
         children: JSON.stringify({
           "@context": "https://schema.org",
-          "@type": "Person",
-          name: "Le Maestro du Digital",
-          jobTitle: "Graphic Designer & Directeur Artistique",
-          email: "le.maestro.du.digital@gmail.com",
-          url: "/",
-          sameAs: [],
+          "@type": "Organization",
+          name: "Maestro Studio",
+          description: SITE_DESCRIPTION,
+          email: CONTACT.email,
+          logo: "/favicon-512.png",
+          founder: { "@type": "Person", name: "Pélé Ouattara" },
         }),
       },
     ],
@@ -140,8 +124,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="fr">
+    <html lang="fr" suppressHydrationWarning>
       <head>
+        {/* Decides before the first paint whether the logo intro plays */}
+        <script dangerouslySetInnerHTML={{ __html: INTRO_GATE }} />
         <HeadContent />
       </head>
       <body>
@@ -158,11 +144,9 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <LenisProvider>
-        <MaestroLoader />
-        <ScrollProgress />
-        <MaestroCursor />
+        <IntroLogo />
         <Navbar />
-        <main>
+        <main id="contenu" tabIndex={-1} className="outline-none">
           <Outlet />
         </main>
         <Footer />

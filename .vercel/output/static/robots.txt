@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+
+Sitemap: https://maestro-digital-studio.vercel.app/sitemap.xml

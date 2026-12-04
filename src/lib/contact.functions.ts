@@ -2,16 +2,17 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
+import { CONTACT } from "@/lib/contact-info";
 
 export const ContactSchema = z.object({
-  name: z.string().trim().min(2, "Nom requis").max(120),
-  email: z.string().trim().email("Email invalide").max(255),
+  name: z.string().trim().min(2, "Indiquez votre nom.").max(120, "Nom trop long (120 caractères maximum)."),
+  email: z.string().trim().email("Indiquez une adresse e-mail valide, par exemple nom@domaine.com.").max(255),
   projectType: z.string().trim().min(1).max(80),
-  message: z.string().trim().min(10, "Message trop court").max(4000),
+  message: z.string().trim().min(10, "Décrivez votre projet en quelques mots (10 caractères minimum).").max(4000, "Message trop long (4 000 caractères maximum)."),
   whatsapp: z
     .string()
     .trim()
-    .regex(/^\+[1-9]\d{7,14}$/, "Numéro WhatsApp invalide (format international)")
+    .regex(/^\+[1-9]\d{7,14}$/, "Indiquez un numéro WhatsApp valide pour le pays choisi.")
     .max(20),
   countryCode: z.string().trim().min(2).max(3),
   sourcePage: z.string().trim().max(200).optional(),
@@ -19,8 +20,9 @@ export const ContactSchema = z.object({
 
 export type ContactInput = z.infer<typeof ContactSchema>;
 
-const MD_LOGO_URL =
-  "https://0b26a37d-72c6-4400-bd72-53489dab6ea2.lovableproject.com/__l5e/assets-v1/d335028f-d740-4735-b18b-c95b1fb8b338/md-logo.png";
+
+const siteUrl = () => (process.env.SITE_URL || "https://maestro-digital-studio.vercel.app").replace(/\/+$/, "");
+const logoUrl = () => `${siteUrl()}/brand/maestro-studio-email.png`;
 
 // Naive in-memory rate limiter (per worker instance). Best-effort anti-spam.
 const RATE = new Map<string, { count: number; reset: number }>();
@@ -74,15 +76,15 @@ export const submitContact = createServerFn({ method: "POST" })
       throw new Error("Impossible d'enregistrer votre message.");
     }
 
-    // Best-effort emails via Resend direct
-    const resendKey = process.env.RESEND_API_KEY || process.env.VITE_RESEND_API_KEY;
+    // Best-effort emails via Resend. Server-only variable: never prefix it with VITE_.
+    const resendKey = process.env.RESEND_API_KEY;
     let emailSent = false;
 
     if (resendKey) {
       try {
-        const designerEmail = "le.maestro.du.digital@gmail.com";
+        const designerEmail = CONTACT.email;
         const firstName = data.name.split(" ")[0];
-        const portfolioUrl = process.env.SITE_URL || "https://le-maestro-du-digital.lovable.app";
+        const portfolioUrl = siteUrl();
 
         await fetch("https://api.resend.com/emails", {
           method: "POST",
@@ -91,10 +93,10 @@ export const submitContact = createServerFn({ method: "POST" })
             Authorization: `Bearer ${resendKey}`,
           },
           body: JSON.stringify({
-            from: "Le Maestro Portfolio <onboarding@resend.dev>",
+            from: "Maestro Studio <onboarding@resend.dev>",
             to: [designerEmail],
             reply_to: data.email,
-            subject: `Nouveau message de ${data.name} — Le Maestro Portfolio`,
+            subject: `Nouveau message de ${data.name} — Maestro Studio`,
             html: notificationHtml(data, ip),
           }),
         });
@@ -106,9 +108,9 @@ export const submitContact = createServerFn({ method: "POST" })
             Authorization: `Bearer ${resendKey}`,
           },
           body: JSON.stringify({
-            from: "Le Maestro du Digital <onboarding@resend.dev>",
+            from: "Maestro Studio <onboarding@resend.dev>",
             to: [data.email],
-            subject: "Merci pour votre message — Le Maestro du Digital",
+            subject: "Merci pour votre message — Maestro Studio",
             html: autoReplyHtml(firstName, portfolioUrl),
           }),
         });
@@ -124,16 +126,15 @@ export const submitContact = createServerFn({ method: "POST" })
 
 function notificationHtml(d: ContactInput, ip: string) {
   return `<!doctype html><html><body style="font-family:Arial,sans-serif;background:#f7f9fc;padding:24px;color:#2C2C35">
-    <div style="max-width:600px;margin:auto;background:#fff;border:1px solid #e2e2e6;border-radius:12px;overflow:hidden">
-      <div style="background:#0A1628;color:#fff;padding:24px;text-align:center">
-        <img src="${MD_LOGO_URL}" alt="MD" width="80" style="display:block;margin:0 auto 8px"/>
-        <div style="font-family:Georgia,serif;font-size:18px;letter-spacing:2px">LE MAESTRO DU DIGITAL</div>
+    <div style="max-width:600px;margin:auto;background:#fff;border:1px solid #e2e2e6;border-radius:0;overflow:hidden">
+      <div style="background:#0A0B14;color:#fff;padding:24px;text-align:center">
+        <img src="${logoUrl()}" alt="Maestro Studio" width="240" style="display:block;margin:0 auto"/>
       </div>
       <div style="padding:28px">
-        <h2 style="margin:0 0 16px;color:#3B6FCC">Nouveau message</h2>
+        <h2 style="margin:0 0 16px;color:#2B4BFF">Nouveau message</h2>
         <p><strong>Nom :</strong> ${esc(d.name)}</p>
-        <p><strong>Email :</strong> <a href="mailto:${esc(d.email)}" style="color:#3B6FCC">${esc(d.email)}</a></p>
-        <p><strong>WhatsApp :</strong> <a href="https://wa.me/${esc(d.whatsapp.replace(/\D/g, ""))}" style="color:#3B6FCC">${esc(d.whatsapp)}</a></p>
+        <p><strong>Email :</strong> <a href="mailto:${esc(d.email)}" style="color:#2B4BFF">${esc(d.email)}</a></p>
+        <p><strong>WhatsApp :</strong> <a href="https://wa.me/${esc(d.whatsapp.replace(/\D/g, ""))}" style="color:#2B4BFF">${esc(d.whatsapp)}</a></p>
         <p><strong>Type de projet :</strong> ${esc(d.projectType)}</p>
         ${d.sourcePage ? `<p><strong>Source :</strong> ${esc(d.sourcePage)}</p>` : ""}
         ${ip ? `<p style="color:#999;font-size:12px"><strong>IP :</strong> ${esc(ip)}</p>` : ""}
@@ -146,24 +147,24 @@ function notificationHtml(d: ContactInput, ip: string) {
 function autoReplyHtml(firstName: string, url: string) {
   return `<!doctype html><html><body style="font-family:Arial,sans-serif;background:#f7f9fc;padding:24px;color:#2C2C35;margin:0">
     <div style="max-width:600px;margin:auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e2e2e6">
-      <div style="background:#0A1628;padding:36px 24px;text-align:center">
-        <img src="${MD_LOGO_URL}" alt="Le Maestro du Digital" width="120" style="display:block;margin:0 auto"/>
+      <div style="background:#0A0B14;padding:36px 24px;text-align:center">
+        <img src="${logoUrl()}" alt="Maestro Studio" width="240" style="display:block;margin:0 auto"/>
       </div>
       <div style="padding:32px 28px">
         <p style="margin:0 0 16px;font-size:16px">Bonjour ${esc(firstName)},</p>
         <p style="line-height:1.7">Merci d'avoir pris le temps de me contacter.</p>
         <p style="line-height:1.7">Votre demande a bien été reçue et sera examinée avec attention. Je reviendrai vers vous dans les meilleurs délais afin d'échanger sur votre projet et vos besoins.</p>
         <p style="line-height:1.7">En attendant, je vous remercie pour votre confiance.</p>
-        <p style="margin:24px 0 0;line-height:1.7">Cordialement,<br/><strong>Le Maestro du Digital</strong></p>
+        <p style="margin:24px 0 0;line-height:1.7">Cordialement,<br/><strong>Pélé Ouattara — Maestro Studio</strong></p>
         <div style="text-align:center;margin:28px 0">
-          <a href="${url}/portfolio" style="display:inline-block;background:#3B6FCC;color:#fff;padding:12px 24px;border-radius:999px;text-decoration:none;font-size:13px;letter-spacing:1px">VOIR LE PORTFOLIO</a>
+          <a href="${url}/portfolio" style="display:inline-block;background:#2B4BFF;color:#fff;padding:12px 24px;border-radius:999px;text-decoration:none;font-size:14px;font-weight:600">Voir les projets</a>
         </div>
       </div>
-      <div style="background:#0A1628;color:#9CB0CC;padding:20px 28px;font-size:12px;line-height:1.7;text-align:center">
-        <div style="font-family:Georgia,serif;font-size:14px;letter-spacing:2px;color:#fff;margin-bottom:6px">LE MAESTRO DU DIGITAL</div>
-        Graphic Designer &amp; Directeur Artistique<br/>
-        <a href="mailto:le.maestro.du.digital@gmail.com" style="color:#7BA7DC">le.maestro.du.digital@gmail.com</a> · 
-        <a href="https://wa.me/2120777657432" style="color:#7BA7DC">WhatsApp +212 0777657432</a>
+      <div style="background:#0A0B14;color:#C9CBD6;padding:20px 28px;font-size:12px;line-height:1.7;text-align:center">
+        <div style="font-size:14px;font-weight:700;letter-spacing:2px;color:#fff;margin-bottom:6px">MAESTRO STUDIO</div>
+        Identités visuelles, campagnes, affiches et supports imprimés<br/>
+        <a href="mailto:${CONTACT.email}" style="color:#3EE7FF">${CONTACT.email}</a> ·
+        <a href="https://wa.me/${CONTACT.whatsappE164.replace("+", "")}" style="color:#3EE7FF">WhatsApp ${CONTACT.whatsappDisplay}</a>
       </div>
     </div></body></html>`;
 }

@@ -1,25 +1,26 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Hero } from "@/components/sections/Hero";
-import { TypewriterStrip } from "@/components/sections/TypewriterStrip";
-import { FeaturedProjects } from "@/components/sections/FeaturedProjects";
-import { Services } from "@/components/sections/Services";
-import { TestimonialsCarousel } from "@/components/sections/TestimonialsCarousel";
-import { ScrollFadeSection } from "@/components/scroll/ScrollFadeSection";
+import { abs } from "@/lib/site";
+import { OpeningScene } from "@/components/scenes/OpeningScene";
+import { SelectedWork } from "@/components/scenes/SelectedWork";
+import { ExpertisesScene } from "@/components/scenes/ExpertisesScene";
+import { ProcessScene } from "@/components/scenes/ProcessScene";
+import { StudioScene } from "@/components/scenes/StudioScene";
+import { TestimonialsScene } from "@/components/scenes/TestimonialsScene";
+import { ContactScene } from "@/components/scenes/ContactScene";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Le Maestro du Digital — Graphic Designer & Directeur Artistique" },
+      { title: "Maestro Studio — Des identités qui se reconnaissent, des créations qui se remarquent" },
       {
         name: "description",
         content:
-          "Portfolio de Le Maestro du Digital. Identités visuelles premium pour marques ambitieuses.",
+          "Maestro Studio conçoit des identités visuelles, des campagnes pour les réseaux sociaux, des affiches et des supports imprimés. Découvrez les réalisations et démarrez votre projet.",
       },
-      { property: "og:title", content: "Le Maestro du Digital — Portfolio" },
-      { property: "og:description", content: "Identités visuelles premium pour marques ambitieuses." },
-      { property: "og:url", content: "/" },
+      { property: "og:title", content: "Maestro Studio" },
+      { property: "og:url", content: abs("/") },
     ],
-    links: [{ rel: "canonical", href: "/" }],
+    links: [{ rel: "canonical", href: abs("/") }],
   }),
   component: Index,
 });
@@ -27,11 +28,13 @@ export const Route = createFileRoute("/")({
 function Index() {
   return (
     <>
-      <ScrollFadeSection><Hero /></ScrollFadeSection>
-      <ScrollFadeSection><TypewriterStrip /></ScrollFadeSection>
-      <ScrollFadeSection><FeaturedProjects /></ScrollFadeSection>
-      <ScrollFadeSection><Services /></ScrollFadeSection>
-      <ScrollFadeSection><TestimonialsCarousel /></ScrollFadeSection>
+      <OpeningScene />
+      <SelectedWork />
+      <ExpertisesScene />
+      <ProcessScene />
+      <StudioScene />
+      <TestimonialsScene />
+      <ContactScene from="nuit" />
     </>
   );
 }
