@@ -81,44 +81,40 @@ export const submitContact = createServerFn({ method: "POST" })
     let emailSent = false;
 
     if (resendKey) {
-      try {
-        const designerEmail = CONTACT.email;
-        const firstName = data.name.split(" ")[0];
-        const portfolioUrl = siteUrl();
+      // The test sender onboarding@resend.dev only delivers to the Resend
+      // account's own address. Once a domain is verified in Resend, set
+      // RESEND_FROM (e.g. "Maestro Studio <contact@your-domain>") on Vercel.
+      const from = process.env.RESEND_FROM || "Maestro Studio <onboarding@resend.dev>";
+      const send = async (label: string, payload: Record<string, unknown>) => {
+        try {
+          const res = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: `Bearer ${resendKey}` },
+            body: JSON.stringify({ from, ...payload }),
+          });
+          if (!res.ok) {
+            console.error(`[contact] resend refused the ${label} (${res.status})`, await res.text());
+            return false;
+          }
+          return true;
+        } catch (e) {
+          console.error(`[contact] resend ${label} failed`, e);
+          return false;
+        }
+      };
 
-        await fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${resendKey}`,
-          },
-          body: JSON.stringify({
-            from: "Maestro Studio <onboarding@resend.dev>",
-            to: [designerEmail],
-            reply_to: data.email,
-            subject: `Nouveau message de ${data.name} — Maestro Studio`,
-            html: notificationHtml(data, ip),
-          }),
-        });
-
-        await fetch("https://api.resend.com/emails", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${resendKey}`,
-          },
-          body: JSON.stringify({
-            from: "Maestro Studio <onboarding@resend.dev>",
-            to: [data.email],
-            subject: "Merci pour votre message — Maestro Studio",
-            html: autoReplyHtml(firstName, portfolioUrl),
-          }),
-        });
-
-        emailSent = true;
-      } catch (e) {
-        console.error("[contact] resend send failed", e);
-      }
+      const firstName = data.name.split(" ")[0];
+      await send("notification", {
+        to: [CONTACT.email],
+        reply_to: data.email,
+        subject: `Nouveau message de ${data.name} — Maestro Studio`,
+        html: notificationHtml(data, ip),
+      });
+      emailSent = await send("auto-reply", {
+        to: [data.email],
+        subject: "Merci pour votre message — Maestro Studio",
+        html: autoReplyHtml(firstName, siteUrl()),
+      });
     }
 
     return { ok: true, emailSent };
